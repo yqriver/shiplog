@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: shiplog-postgres
+    environment:
+      POSTGRES_USER: shiplog
+      POSTGRES_PASSWORD: shiplog
+      POSTGRES_DB: shiplog
+    ports:
+      - "5432:5432"
+    volumes:
+      - shiplog-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shiplog -d shiplog"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  shiplog-postgres-data:

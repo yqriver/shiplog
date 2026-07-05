@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 interface CsvUploadResult {
-  validCount: number;
+  created: number;
+  updated: number;
+  unchanged: number;
   invalidRows: { row: number; reason: string }[];
 }
 
@@ -38,8 +40,10 @@ export function CsvUploadForm() {
       }
 
       setResult({
-        validCount: data.validCount,
-        invalidRows: data.invalidRows,
+        created: data.created ?? 0,
+        updated: data.updated ?? 0,
+        unchanged: data.unchanged ?? 0,
+        invalidRows: data.invalidRows ?? [],
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
@@ -47,6 +51,10 @@ export function CsvUploadForm() {
       setLoading(false);
     }
   }
+
+  const savedCount = result
+    ? result.created + result.updated + result.unchanged
+    : 0;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -81,8 +89,11 @@ export function CsvUploadForm() {
       {result && (
         <div className="space-y-2">
           <div className="text-sm text-emerald-400">
-            Imported {result.validCount} shipment
-            {result.validCount === 1 ? "" : "s"}.
+            Saved {savedCount} shipment{savedCount === 1 ? "" : "s"}
+            {result.created > 0 && ` (${result.created} new)`}
+            {result.updated > 0 && ` (${result.updated} updated)`}
+            {result.unchanged > 0 && ` (${result.unchanged} unchanged)`}
+            .
           </div>
 
           {result.invalidRows.length > 0 && (
