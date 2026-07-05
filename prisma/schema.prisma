@@ -71,13 +71,15 @@ model Alert {
 }
 
 model SyncRun {
-  id            String    @id @default(uuid())
-  status        String // pending, running, completed, failed
-  startedAt     DateTime? @map("started_at")
-  completedAt   DateTime? @map("completed_at")
-  errorSummary  String?   @map("error_summary")
-  triggeredBy   String    @map("triggered_by") // cron or manual
-  createdAt     DateTime  @default(now()) @map("created_at")
+  id              String    @id @default(uuid())
+  status          String // pending, running, completed, failed
+  startedAt       DateTime? @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+  errorSummary    String?   @map("error_summary")
+  triggeredBy     String    @map("triggered_by") // cron or manual
+  processedCount  Int?      @map("processed_count")
+  failedCount     Int?      @map("failed_count")
+  createdAt       DateTime  @default(now()) @map("created_at")
 
   @@map("sync_runs")
 }

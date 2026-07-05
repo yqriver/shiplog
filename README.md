@@ -17,7 +17,7 @@ Shipment exception alerts for cross-border e-commerce sellers.
    ```bash
    docker compose up -d postgres
    ```
-3. Run the initial migration, the Phase 2 migration, and seed the founder seller:
+3. Run migrations (including Phase 2 and Phase 3) and seed the founder seller:
    ```bash
    npx prisma migrate deploy
    npm run db:seed
@@ -28,10 +28,11 @@ Shipment exception alerts for cross-border e-commerce sellers.
    npx prisma migrate dev
    npm run db:seed
    ```
-4. Install dependencies and run the dev server:
+4. Install dependencies and run the dev server and scheduler:
    ```bash
    npm install
-   npm run dev
+   npm run dev          # web app on :3000
+   npm run worker:start # scheduler in another terminal
    ```
 
 Open [http://localhost:3000](http://localhost:3000) and sign in with `FOUNDER_USERNAME` / `FOUNDER_PASSWORD`.
@@ -49,6 +50,7 @@ Open [http://localhost:3000](http://localhost:3000) and sign in with `FOUNDER_US
 - `npm run db:seed` — seed the founder seller
 - `npm run db:studio` — open Prisma Studio
 - `npm run worker:sync` — run one sync pass manually
+- `npm run worker:start` — start the scheduled worker
 
 ## Deployment
 
@@ -58,7 +60,7 @@ Open [http://localhost:3000](http://localhost:3000) and sign in with `FOUNDER_US
 docker compose up --build -d
 ```
 
-This starts both the Next.js app and PostgreSQL. Update `.env` values in `docker-compose.yml` before deploying.
+This starts the Next.js app, PostgreSQL, and the scheduled worker. Update `.env` values in `docker-compose.yml` before deploying.
 
 ### Managed Postgres (Railway, Supabase, Neon, etc.)
 
@@ -68,15 +70,25 @@ This starts both the Next.js app and PostgreSQL. Update `.env` values in `docker
    npx prisma migrate deploy
    npm run db:seed
    ```
-3. Build and start:
+3. Build and start the web app:
    ```bash
    npm run build
    npm start
    ```
-4. Schedule the worker with your platform's cron or a separate job runner:
+4. Start the scheduler in a separate process or use your platform's cron:
    ```bash
-   npm run worker:sync
+   npm run worker:start
    ```
+
+### Scheduler configuration
+
+| Variable | Purpose | Default |
+|----------|---------|---------|
+| `CRON_SCHEDULE` | Cron expression for automatic sync | `*/15 * * * *` |
+| `SYNC_STALE_AFTER_MINUTES` | Only sync shipments stale by this many minutes | `30` |
+| `SYNC_LIMIT` | Max shipments per sync run | `100` |
+| `SYNC_STUCK_THRESHOLD_DAYS` | Days without update before stuck alert | `7` |
+| `SYNC_STALE_THRESHOLD_MINUTES` | Minutes before dashboard shows sync as stale | `60` |
 
 ### Required secrets
 
@@ -90,6 +102,15 @@ This starts both the Next.js app and PostgreSQL. Update `.env` values in `docker
 | `WECOM_WEBHOOK_URL` | WeCom group bot webhook |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | Email fallback |
 | `FROM_EMAIL` / `OPERATOR_EMAIL` | Alert sender and fallback recipient |
+| `CRON_SCHEDULE` | Cron expression for automatic sync |
+| `SYNC_STALE_AFTER_MINUTES` | Only sync shipments stale by this many minutes |
+| `SYNC_LIMIT` | Max shipments per sync run |
+| `SYNC_STUCK_THRESHOLD_DAYS` | Days without update before stuck alert |
+| `SYNC_STALE_THRESHOLD_MINUTES` | Minutes before dashboard shows sync as stale |
+
+## Phase 3 roadmap
+
+1. **Automated worker scheduling** — `node-cron` scheduler, Docker Compose worker service, sync health UI, run counts, manual "Run now" button.
 
 ## Phase 2 roadmap
 
@@ -106,6 +127,6 @@ This starts both the Next.js app and PostgreSQL. Update `.env` values in `docker
 ## Production notes
 
 - Rotate `FOUNDER_PASSWORD` and `SESSION_SECRET` monthly.
-- Run `npm run worker:sync` every 15–60 minutes depending on tracking volume.
+- Run `npm run worker:start` for scheduled syncs, or `npm run worker:sync` for one-off runs.
 - Keep `LOG_LEVEL=info` unless debugging; logs are structured JSON.
 - Back up your Postgres database regularly.

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getFounderSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getSyncHealth, formatRelativeTime } from "@/lib/sync-status";
 import { LogoutButton } from "@/app/components/LogoutButton";
 import { SellerSelector } from "@/app/components/SellerSelector";
 
@@ -27,6 +28,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     }),
     prisma.syncRun.findFirst({ orderBy: { createdAt: "desc" } }),
   ]);
+
+  const health = getSyncHealth(lastSync);
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
@@ -93,11 +96,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           value={alertCount}
           href={sellerId ? `/alerts?sellerId=${sellerId}` : "/alerts"}
         />
-        <DashboardCard
-          title="Last sync"
-          value={lastSync ? formatSyncStatus(lastSync.status) : "Never"}
-          href="/sync-runs"
-        />
+        <HealthCard health={health} />
       </section>
 
       <section className="mt-8 rounded-lg border border-zinc-800 bg-zinc-900/50 p-6">
@@ -138,11 +137,35 @@ function DashboardCard({
   );
 }
 
-function formatSyncStatus(status: string): string {
-  const map: Record<string, string> = {
-    running: "Running",
-    completed: "Completed",
-    failed: "Failed",
+function HealthCard({ health }: { health: import("@/lib/sync-status").SyncHealth }) {
+  const colors: Record<string, string> = {
+    healthy:
+      "border-emerald-900/50 bg-emerald-950/30 text-emerald-200",
+    stale:
+      "border-yellow-900/50 bg-yellow-950/30 text-yellow-200",
+    failing:
+      "border-red-900/50 bg-red-950/30 text-red-200",
+    unknown:
+      "border-zinc-800 bg-zinc-900/50 text-zinc-400",
   };
-  return map[status] ?? status;
+
+  const labels: Record<string, string> = {
+    healthy: "Healthy",
+    stale: "Stale",
+    failing: "Failed",
+    unknown: "Unknown",
+  };
+
+  return (
+    <Link
+      href="/sync-runs"
+      className={`rounded-lg border p-4 transition hover:border-zinc-700 ${colors[health.status]}`}
+    >
+      <p className="text-xs font-medium uppercase tracking-wide opacity-80">
+        Last sync
+      </p>
+      <p className="mt-2 text-2xl font-semibold">{labels[health.status]}</p>
+      <p className="mt-1 text-xs opacity-80">{formatRelativeTime(health.lastRunAt)}</p>
+    </Link>
+  );
 }

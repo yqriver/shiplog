@@ -17,9 +17,14 @@ export async function POST(request: NextRequest) {
     const limit = Number(body.limit ?? 100);
     const stuckThresholdDays = Number(body.stuckThresholdDays ?? 7);
 
-    await runSync({ staleAfterMinutes, limit, stuckThresholdDays });
+    const result = await runSync({
+      staleAfterMinutes,
+      limit,
+      stuckThresholdDays,
+      triggeredBy: "manual",
+    });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...result });
   } catch (err) {
     logger.error("Manual sync failed", {
       error: err instanceof Error ? err.message : String(err),

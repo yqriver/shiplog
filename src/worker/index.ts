@@ -1,11 +1,14 @@
 /**
  * Standalone worker entry point for ShipLog.
  *
- * Run with:
+ * Run a single sync pass with:
  *   npx tsx src/worker/index.ts
  *
- * In production this is invoked by a cron job (e.g. GitHub Actions,
- * Railway cron, or a systemd timer) every N minutes.
+ * Run the scheduled worker with:
+ *   npm run worker:start
+ *
+ * In production the scheduler is invoked by a cron job, Docker Compose
+ * service, or a managed platform cron.
  */
 
 import { prisma } from "@/lib/db";
@@ -23,26 +26,46 @@ interface SyncOptions {
   limit?: number;
   /** Number of days without updates before flagging a stuck shipment. */
   stuckThresholdDays?: number;
+  /** Who triggered this run. */
+  triggeredBy?: "cron" | "manual";
+}
+
+export interface SyncResult {
+  processed: number;
+  failed: number;
 }
 
 function minutesAgo(minutes: number): Date {
   return new Date(Date.now() - minutes * 60 * 1000);
 }
 
-async function runSync(options: SyncOptions = {}): Promise<void> {
+export async function runSync(options: SyncOptions = {}): Promise<SyncResult> {
   const staleAfterMinutes = options.staleAfterMinutes ?? 30;
   const limit = options.limit ?? 100;
   const stuckThresholdDays = options.stuckThresholdDays ?? 7;
+  const triggeredBy = options.triggeredBy ?? "cron";
+
+  const running = await prisma.syncRun.findFirst({
+    where: { status: "running" },
+  });
+
+  if (running) {
+    logger.warn("Skipping sync run: another run is already in progress", {
+      runId: running.id,
+      startedAt: running.startedAt,
+    });
+    return { processed: 0, failed: 0 };
+  }
 
   const run = await prisma.syncRun.create({
     data: {
       status: "running",
-      triggeredBy: "cron",
+      triggeredBy,
       startedAt: new Date(),
     },
   });
 
-  logger.info("Starting sync run", { runId: run.id });
+  logger.info("Starting sync run", { runId: run.id, triggeredBy });
 
   let processed = 0;
   let failed = 0;
@@ -131,6 +154,8 @@ async function runSync(options: SyncOptions = {}): Promise<void> {
         status: "completed",
         completedAt: new Date(),
         errorSummary,
+        processedCount: processed,
+        failedCount: failed,
       },
     });
 
@@ -139,6 +164,8 @@ async function runSync(options: SyncOptions = {}): Promise<void> {
       processed,
       failed,
     });
+
+    return { processed, failed };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
 
@@ -148,6 +175,8 @@ async function runSync(options: SyncOptions = {}): Promise<void> {
         status: "failed",
         completedAt: new Date(),
         errorSummary: message,
+        processedCount: processed,
+        failedCount: failed,
       },
     });
 
@@ -210,7 +239,7 @@ async function main(): Promise<void> {
   const limit = Number(process.env.SYNC_LIMIT ?? "100");
   const stuckThresholdDays = Number(process.env.SYNC_STUCK_THRESHOLD_DAYS ?? "7");
 
-  await runSync({ staleAfterMinutes, limit, stuckThresholdDays });
+  await runSync({ staleAfterMinutes, limit, stuckThresholdDays, triggeredBy: "cron" });
   await prisma.$disconnect();
 }
 
@@ -223,4 +252,4 @@ if (require.main === module) {
   });
 }
 
-export { runSync };
+export { main };

@@ -28,11 +28,51 @@ services:
       FOUNDER_USERNAME: "admin"
       FOUNDER_PASSWORD: "change-me"
       SESSION_SECRET: "change-me-32-char-min"
+      TRACKING_AGGREGATOR_API_KEY: "${TRACKING_AGGREGATOR_API_KEY}"
+      TRACKING_AGGREGATOR_PROVIDER: "${TRACKING_AGGREGATOR_PROVIDER:-17track}"
+      WECOM_WEBHOOK_URL: "${WECOM_WEBHOOK_URL}"
+      OPERATOR_EMAIL: "${OPERATOR_EMAIL}"
+      SMTP_HOST: "${SMTP_HOST}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD}"
+      FROM_EMAIL: "${FROM_EMAIL:-alerts@shiplog.example}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
     ports:
       - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: shiplog-worker
+    environment:
+      DATABASE_URL: "postgresql://shiplog:shiplog@postgres:5432/shiplog"
+      FOUNDER_USERNAME: "admin"
+      FOUNDER_PASSWORD: "change-me"
+      SESSION_SECRET: "change-me-32-char-min"
+      CRON_SCHEDULE: "${CRON_SCHEDULE:-*/15 * * * *}"
+      SYNC_STALE_AFTER_MINUTES: "${SYNC_STALE_AFTER_MINUTES:-30}"
+      SYNC_LIMIT: "${SYNC_LIMIT:-100}"
+      SYNC_STUCK_THRESHOLD_DAYS: "${SYNC_STUCK_THRESHOLD_DAYS:-7}"
+      SYNC_STALE_THRESHOLD_MINUTES: "${SYNC_STALE_THRESHOLD_MINUTES:-60}"
+      TRACKING_AGGREGATOR_API_KEY: "${TRACKING_AGGREGATOR_API_KEY}"
+      TRACKING_AGGREGATOR_PROVIDER: "${TRACKING_AGGREGATOR_PROVIDER:-17track}"
+      WECOM_WEBHOOK_URL: "${WECOM_WEBHOOK_URL}"
+      OPERATOR_EMAIL: "${OPERATOR_EMAIL}"
+      SMTP_HOST: "${SMTP_HOST}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD}"
+      FROM_EMAIL: "${FROM_EMAIL:-alerts@shiplog.example}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   shiplog-postgres-data:

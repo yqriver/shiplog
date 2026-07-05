@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.3.0.0 — 2026-07-05
+
+### Added
+
+- Automated worker scheduler using `node-cron` (`npm run worker:start`).
+- `Dockerfile.worker` and `worker` service in `docker-compose.yml`.
+- Sync run overlap guard via existing `SyncRun` table.
+- Persisted `processedCount` and `failedCount` on `SyncRun`.
+- `GET /api/sync/runs` endpoint for sync run history.
+- Sync health indicator on dashboard (healthy / stale / failing / unknown).
+- "Run now" button on `/sync-runs` for manual sync.
+- Source badge distinguishing `cron` vs `manual` sync runs.
+
+### Changed
+
+- `runSync` accepts `triggeredBy` and returns `{ processed, failed }`.
+- `POST /api/sync` records `"manual"` and returns counts.
+- `src/app/sync-runs/page.tsx` converted to server component with client "Run now" button.
+
+### Tests
+
+- Added `src/worker/scheduler.test.ts`.
+- Added `src/lib/sync-status.test.ts`.
+- Added `src/app/api/sync/runs/route.test.ts`.
+- Updated `src/app/api/sync/route.test.ts`.
+
 ## v0.2.0.0 — 2026-07-05
 
 ### Added

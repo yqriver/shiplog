@@ -1,6 +1,6 @@
 {
   "name": "shiplog",
-  "version": "0.2.0.0",
+  "version": "0.3.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,13 +13,15 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "db:seed": "tsx src/lib/seed.ts",
-    "worker:sync": "tsx src/worker/index.ts"
+    "worker:sync": "tsx src/worker/index.ts",
+    "worker:start": "tsx src/worker/scheduler-start.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "iron-session": "^8.0.4",
     "next": "16.2.10",
+    "node-cron": "^4.6.0",
     "nodemailer": "^9.0.3",
     "pg": "^8.22.0",
     "prisma": "^7.8.0",
