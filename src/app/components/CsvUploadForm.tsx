@@ -23,13 +23,13 @@ export function CsvUploadForm() {
     setError(null);
     setResult(null);
 
-    const formData = new FormData();
-    formData.append("file", file);
-
     try {
+      const text = await file.text();
+
       const res = await fetch("/api/import-csv", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "text/csv" },
+        body: text,
       });
 
       const data = await res.json();

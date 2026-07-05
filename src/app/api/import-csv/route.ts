@@ -6,26 +6,33 @@ import { getOrCreateFounderSeller } from "@/lib/seller";
 import { persistShipments } from "@/lib/shipments";
 import { logger } from "@/lib/logger";
 
+async function readCsvText(request: NextRequest): Promise<string> {
+  const contentType = request.headers.get("content-type") ?? "";
+
+  if (contentType.includes("text/csv")) {
+    return request.text();
+  }
+
+  const formData = await request.formData();
+  const file = formData.get("file");
+
+  if (!(file instanceof File)) {
+    throw new ValidationError("No file provided");
+  }
+
+  if (file.type !== "text/csv" && !file.name.endsWith(".csv")) {
+    throw new ValidationError("File must be a CSV");
+  }
+
+  return file.text();
+}
+
 export async function POST(request: NextRequest) {
   const authError = await requireAuth(request);
   if (authError) return authError;
 
   try {
-    const formData = await request.formData();
-    const file = formData.get("file");
-
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
-    }
-
-    if (file.type !== "text/csv" && !file.name.endsWith(".csv")) {
-      return NextResponse.json(
-        { error: "File must be a CSV" },
-        { status: 400 },
-      );
-    }
-
-    const text = await file.text();
+    const text = await readCsvText(request);
     const { valid, invalid } = parseShipmentCsv(text);
 
     const seller = await getOrCreateFounderSeller();

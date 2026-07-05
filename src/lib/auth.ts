@@ -1,6 +1,6 @@
 import { getIronSession, IronSession } from "iron-session";
 import { cookies } from "next/headers";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export interface FounderSession {
   isAuthenticated: boolean;
@@ -17,11 +17,22 @@ const sessionOptions = {
   },
 };
 
+/**
+ * Get the founder session.
+ *
+ * In server components, no request/response is needed. In API routes,
+ * pass the request and the response that will be returned to the client
+ * so iron-session can attach the session cookie.
+ */
 export async function getFounderSession(
   req?: NextRequest,
+  res?: Response | NextResponse,
 ): Promise<IronSession<FounderSession>> {
   if (req) {
-    return getIronSession<FounderSession>(req, new Response(), sessionOptions);
+    if (!res) {
+      throw new Error("Response is required for API route sessions");
+    }
+    return getIronSession<FounderSession>(req, res, sessionOptions);
   }
 
   const cookieStore = await cookies();

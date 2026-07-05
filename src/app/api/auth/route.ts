@@ -28,11 +28,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const session = await getFounderSession(request);
+    const successResponse = NextResponse.json({ success: true });
+    const session = await getFounderSession(request, successResponse);
     session.isAuthenticated = true;
     await session.save();
 
-    return NextResponse.json({ success: true });
+    return successResponse;
   } catch {
     return NextResponse.json(
       { error: "Login failed" },
@@ -42,7 +43,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const session = await getFounderSession(request);
+  const successResponse = NextResponse.json({ success: true });
+  const session = await getFounderSession(request, successResponse);
   session.destroy();
-  return NextResponse.json({ success: true });
+  return successResponse;
 }

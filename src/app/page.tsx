@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getFounderSession } from "@/lib/auth";
-import { CsvUploadForm } from "@/app/components/CsvUploadForm";
+import { prisma } from "@/lib/db";
+import { LogoutButton } from "@/app/components/LogoutButton";
 
 export default async function HomePage() {
   const session = await getFounderSession();
@@ -9,34 +11,114 @@ export default async function HomePage() {
     redirect("/login");
   }
 
+  const [shipmentCount, alertCount, lastSync] = await Promise.all([
+    prisma.shipment.count(),
+    prisma.alert.count(),
+    prisma.syncRun.findFirst({ orderBy: { createdAt: "desc" } }),
+  ]);
+
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12">
+    <main className="mx-auto max-w-5xl px-4 py-8">
       <header className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">
             ShipLog
           </h1>
           <p className="mt-1 text-zinc-400">
-            Upload tracking numbers to monitor for exceptions.
+            Shipment exception alerts for cross-border sellers.
           </p>
         </div>
-        <form action="/api/auth" method="post" className="hidden">
-          <input type="hidden" name="_method" value="DELETE" />
-          <button
-            type="submit"
-            className="rounded border border-zinc-700 px-3 py-1.5 text-sm text-zinc-300 hover:bg-zinc-800"
-          >
-            Log out
-          </button>
-        </form>
+        <LogoutButton />
       </header>
 
-      <section className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-6">
+      <nav className="mb-8 flex gap-4 border-b border-zinc-800 pb-4">
+        <Link
+          href="/"
+          className="text-sm font-medium text-white"
+        >
+          Dashboard
+        </Link>
+        <Link
+          href="/shipments"
+          className="text-sm text-zinc-400 hover:text-white"
+        >
+          Shipments
+        </Link>
+        <Link
+          href="/alerts"
+          className="text-sm text-zinc-400 hover:text-white"
+        >
+          Alerts
+        </Link>
+        <Link
+          href="/sync-runs"
+          className="text-sm text-zinc-400 hover:text-white"
+        >
+          Sync runs
+        </Link>
+      </nav>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <DashboardCard
+          title="Shipments"
+          value={shipmentCount}
+          href="/shipments"
+        />
+        <DashboardCard
+          title="Alerts"
+          value={alertCount}
+          href="/alerts"
+        />
+        <DashboardCard
+          title="Last sync"
+          value={lastSync ? formatSyncStatus(lastSync.status) : "Never"}
+          href="/sync-runs"
+        />
+      </section>
+
+      <section className="mt-8 rounded-lg border border-zinc-800 bg-zinc-900/50 p-6">
         <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-zinc-500">
           Import shipments
         </h2>
-        <CsvUploadForm />
+        <p className="text-sm text-zinc-400">
+          Use the{" "}
+          <Link href="/shipments" className="text-white hover:underline">
+            shipments page
+          </Link>{" "}
+          to upload a CSV.
+        </p>
       </section>
     </main>
   );
+}
+
+function DashboardCard({
+  title,
+  value,
+  href,
+}: {
+  title: string;
+  value: string | number;
+  href: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4 transition hover:border-zinc-700"
+    >
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+        {title}
+      </p>
+      <p className="mt-2 text-2xl font-semibold text-white">{value}</p>
+    </Link>
+  );
+}
+
+function formatSyncStatus(status: string): string {
+  const map: Record<string, string> = {
+    running: "Running",
+    completed: "Completed",
+    failed: "Failed",
+  };
+  return map[status] ?? status;
 }

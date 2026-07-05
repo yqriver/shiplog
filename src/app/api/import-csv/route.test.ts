@@ -1,11 +1,68 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { POST as importCsv } from "./route";
+import { POST as login } from "../auth/route";
 
-// Minimal smoke test for the import-csv API route.
-// Full persistence tests will be added once the Prisma client is wired to a real database.
+vi.mock("@/lib/seller", () => ({
+  getOrCreateFounderSeller: vi.fn().mockResolvedValue({ id: "seller-1" }),
+}));
+
+vi.mock("@/lib/shipments", () => ({
+  persistShipments: vi
+    .fn()
+    .mockResolvedValue({ created: 2, updated: 0, unchanged: 0 }),
+}));
+
+async function loginAsFounder(): Promise<string> {
+  const req = new Request("http://localhost/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: process.env.FOUNDER_USERNAME,
+      password: process.env.FOUNDER_PASSWORD,
+    }),
+  });
+
+  const res = await login(req);
+  expect(res.status).toBe(200);
+
+  const cookie = res.headers.get("set-cookie");
+  if (!cookie) throw new Error("No session cookie returned");
+  return cookie;
+}
 
 describe("/api/import-csv", () => {
-  it("exists as a module export", async () => {
-    const { POST } = await import("@/app/api/import-csv/route");
-    expect(typeof POST).toBe("function");
+  it("rejects unauthenticated requests", async () => {
+    const req = new Request("http://localhost/api/import-csv", {
+      method: "POST",
+      headers: { "Content-Type": "text/csv" },
+      body: "tracking_number,carrier\n",
+    });
+
+    const res = await importCsv(req);
+    expect(res.status).toBe(401);
+  });
+
+  it("parses and reports valid CSV rows for authenticated users", async () => {
+    const cookie = await loginAsFounder();
+    const csv = [
+      "tracking_number,carrier,order_reference",
+      "ABC123456789,4PX,ORDER-1",
+      "INVALID,UNKNOWN,ORDER-2",
+      "DEF987654321,Yanwen,ORDER-3",
+    ].join("\n");
+
+    const req = new Request("http://localhost/api/import-csv", {
+      method: "POST",
+      headers: { Cookie: cookie, "Content-Type": "text/csv" },
+      body: csv,
+    });
+
+    const res = await importCsv(req);
+    expect(res.status).toBe(200);
+
+    const body = await res.json();
+    expect(body.created).toBe(2);
+    expect(body.invalidRows).toHaveLength(1);
+    expect(body.invalidRows[0].row).toBe(3);
   });
 });

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["iron-session"],
+  output: "standalone",
+  serverExternalPackages: ["iron-session", "nodemailer"],
 };
 
 export default nextConfig;

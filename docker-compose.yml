@@ -1,3 +1,5 @@
+version: "3.8"
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -15,6 +17,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: shiplog-app
+    environment:
+      DATABASE_URL: "postgresql://shiplog:shiplog@postgres:5432/shiplog"
+      FOUNDER_USERNAME: "admin"
+      FOUNDER_PASSWORD: "change-me"
+      SESSION_SECRET: "change-me-32-char-min"
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   shiplog-postgres-data:

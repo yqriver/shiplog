@@ -8,27 +8,82 @@ Shipment exception alerts for cross-border e-commerce sellers.
 - Tailwind CSS v4
 - Prisma 7.8.0 + PostgreSQL
 - Vitest + @testing-library/react
+- WeCom webhook + SMTP email fallback
 
-## Getting started
+## Getting started (local)
 
 1. Copy `.env.example` to `.env` and fill in the secrets.
-2. Start PostgreSQL and run the initial migration:
+2. Start PostgreSQL:
+   ```bash
+   docker compose up -d postgres
+   ```
+3. Run the initial migration and seed the founder seller:
    ```bash
    npx prisma migrate dev --name init
+   npm run db:seed
    ```
-3. Install dependencies and run the dev server:
+4. Install dependencies and run the dev server:
    ```bash
    npm install
    npm run dev
    ```
 
+Open [http://localhost:3000](http://localhost:3000) and sign in with `FOUNDER_USERNAME` / `FOUNDER_PASSWORD`.
+
 ## Available scripts
 
 - `npm run dev` — dev server
 - `npm run build` — production build
+- `npm start` — production server
 - `npm run lint` — ESLint
 - `npm test` — Vitest in watch mode
 - `npx vitest run` — run tests once
+- `npm run db:generate` — regenerate Prisma client
+- `npm run db:migrate` — run Prisma migrations
+- `npm run db:seed` — seed the founder seller
+- `npm run db:studio` — open Prisma Studio
+- `npm run worker:sync` — run one sync pass manually
+
+## Deployment
+
+### Docker Compose (recommended for self-hosting)
+
+```bash
+docker compose up --build -d
+```
+
+This starts both the Next.js app and PostgreSQL. Update `.env` values in `docker-compose.yml` before deploying.
+
+### Managed Postgres (Railway, Supabase, Neon, etc.)
+
+1. Set `DATABASE_URL` to your managed Postgres connection string.
+2. Run migrations and seed:
+   ```bash
+   npx prisma migrate deploy
+   npm run db:seed
+   ```
+3. Build and start:
+   ```bash
+   npm run build
+   npm start
+   ```
+4. Schedule the worker with your platform's cron or a separate job runner:
+   ```bash
+   npm run worker:sync
+   ```
+
+### Required secrets
+
+| Variable | Purpose |
+|----------|---------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `FOUNDER_USERNAME` | Admin login username |
+| `FOUNDER_PASSWORD` | Admin login password |
+| `SESSION_SECRET` | `iron-session` signing key (32+ chars) |
+| `TRACKING_AGGREGATOR_API_KEY` | 17track/AfterShip API key |
+| `WECOM_WEBHOOK_URL` | WeCom group bot webhook |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | Email fallback |
+| `FROM_EMAIL` / `OPERATOR_EMAIL` | Alert sender and fallback recipient |
 
 ## Phase 1 roadmap
 
@@ -36,4 +91,11 @@ Shipment exception alerts for cross-border e-commerce sellers.
 2. **Week 2** — Postgres provisioning, Prisma client, founder-only auth, CSV persistence.
 3. **Week 3** — Carrier adapter, tracking aggregator integration, worker scheduler.
 4. **Week 4** — WeCom + email + screenshot alerts.
-5. **Week 5** — Admin hardening, tests, deployment.
+5. **Week 5** — Admin dashboard, integration tests, Docker deployment.
+
+## Production notes
+
+- Rotate `FOUNDER_PASSWORD` and `SESSION_SECRET` monthly.
+- Run `npm run worker:sync` every 15–60 minutes depending on tracking volume.
+- Keep `LOG_LEVEL=info` unless debugging; logs are structured JSON.
+- Back up your Postgres database regularly.
