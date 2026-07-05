@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Seller {
+  id              String     @id @default(uuid())
+  name            String
+  email           String     @unique
+  wecomWebhookUrl String?    @map("wecom_webhook_url")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  shipments       Shipment[]
+  alerts          Alert[]
+
+  @@map("sellers")
+}
+
+model Shipment {
+  id             String         @id @default(uuid())
+  sellerId       String         @map("seller_id")
+  trackingNumber String         @map("tracking_number")
+  carrier        String
+  orderReference String?        @map("order_reference")
+  status         String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  seller         Seller         @relation(fields: [sellerId], references: [id])
+  carrierEvents  CarrierEvent[]
+  alerts         Alert[]
+
+  @@unique([sellerId, trackingNumber])
+  @@map("shipments")
+}
+
+model CarrierEvent {
+  id              String    @id @default(uuid())
+  shipmentId      String    @map("shipment_id")
+  rawEventId      String?   @map("raw_event_id")
+  statusCode      String?   @map("status_code")
+  statusDescription String? @map("status_description")
+  location        String?
+  occurredAt      DateTime  @map("occurred_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  shipment        Shipment  @relation(fields: [shipmentId], references: [id])
+
+  @@map("carrier_events")
+}
+
+model Alert {
+  id          String    @id @default(uuid())
+  shipmentId  String    @map("shipment_id")
+  alertType   String    @map("alert_type")
+  severity    String
+  message     String
+  evidenceData Json?    @map("evidence_data")
+  sentAt      DateTime? @map("sent_at")
+  channel     String?
+  dedupeKey   String    @map("dedupe_key")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id])
+  seller      Seller    @relation(fields: [sellerId], references: [id])
+  sellerId    String    @map("seller_id")
+
+  @@unique([dedupeKey])
+  @@map("alerts")
+}
+
+model SyncRun {
+  id            String    @id @default(uuid())
+  status        String // pending, running, completed, failed
+  startedAt     DateTime? @map("started_at")
+  completedAt   DateTime? @map("completed_at")
+  errorSummary  String?   @map("error_summary")
+  triggeredBy   String    @map("triggered_by") // cron or manual
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@map("sync_runs")
+}
