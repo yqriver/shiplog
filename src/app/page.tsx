@@ -3,17 +3,28 @@ import Link from "next/link";
 import { getFounderSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { LogoutButton } from "@/app/components/LogoutButton";
+import { SellerSelector } from "@/app/components/SellerSelector";
 
-export default async function HomePage() {
+interface HomePageProps {
+  searchParams: Promise<{ sellerId?: string }>;
+}
+
+export default async function HomePage({ searchParams }: HomePageProps) {
   const session = await getFounderSession();
 
   if (!session.isAuthenticated) {
     redirect("/login");
   }
 
+  const { sellerId } = await searchParams;
+
   const [shipmentCount, alertCount, lastSync] = await Promise.all([
-    prisma.shipment.count(),
-    prisma.alert.count(),
+    prisma.shipment.count({
+      where: sellerId ? { sellerId } : undefined,
+    }),
+    prisma.alert.count({
+      where: sellerId ? { sellerId } : undefined,
+    }),
     prisma.syncRun.findFirst({ orderBy: { createdAt: "desc" } }),
   ]);
 
@@ -56,18 +67,31 @@ export default async function HomePage() {
         >
           Sync runs
         </Link>
+        <Link
+          href="/sellers"
+          className="text-sm text-zinc-400 hover:text-white"
+        >
+          Sellers
+        </Link>
       </nav>
+
+      <section className="mb-6 flex items-center justify-between">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
+          Overview
+        </h2>
+        <SellerSelector value={sellerId ?? null} />
+      </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
         <DashboardCard
           title="Shipments"
           value={shipmentCount}
-          href="/shipments"
+          href={sellerId ? `/shipments?sellerId=${sellerId}` : "/shipments"}
         />
         <DashboardCard
           title="Alerts"
           value={alertCount}
-          href="/alerts"
+          href={sellerId ? `/alerts?sellerId=${sellerId}` : "/alerts"}
         />
         <DashboardCard
           title="Last sync"

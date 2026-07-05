@@ -20,10 +20,16 @@ function loadWebhookUrl(): string {
  *
  * WeCom group bot docs: https://developer.work.weixin.qq.com/document/path/91770
  */
-export async function sendWeComMessage(message: WeComMessage): Promise<void> {
-  const webhookUrl = loadWebhookUrl();
+export async function sendWeComMessage(
+  message: WeComMessage,
+  webhookUrl?: string,
+): Promise<void> {
+  const url = webhookUrl ?? loadWebhookUrl();
 
-  logger.info("Sending WeCom message", { hasScreenshot: !!message.screenshotBase64 });
+  logger.info("Sending WeCom message", {
+    hasScreenshot: !!message.screenshotBase64,
+    usesCustomWebhook: !!webhookUrl,
+  });
 
   const payload: Record<string, unknown> = {
     msgtype: message.screenshotBase64 ? "image" : "text",
@@ -40,7 +46,7 @@ export async function sendWeComMessage(message: WeComMessage): Promise<void> {
     };
   }
 
-  const response = await fetch(webhookUrl, {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

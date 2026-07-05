@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseShipmentCsv } from "@/lib/csv";
 import { ValidationError, DatabaseError } from "@/lib/errors";
 import { requireAuth } from "@/app/api/auth/middleware";
-import { getOrCreateFounderSeller } from "@/lib/seller";
+import { getOrCreateFounderSeller, getSellerById } from "@/lib/seller";
 import { persistShipments } from "@/lib/shipments";
 import { logger } from "@/lib/logger";
 
@@ -27,19 +27,36 @@ async function readCsvText(request: NextRequest): Promise<string> {
   return file.text();
 }
 
+async function resolveSellerId(request: NextRequest): Promise<string> {
+  const { searchParams } = new URL(request.url);
+  const sellerId = searchParams.get("sellerId");
+
+  if (!sellerId) {
+    const founder = await getOrCreateFounderSeller();
+    return founder.id;
+  }
+
+  const seller = await getSellerById(sellerId);
+  if (!seller) {
+    throw new ValidationError("Seller not found");
+  }
+
+  return seller.id;
+}
+
 export async function POST(request: NextRequest) {
   const authError = await requireAuth(request);
   if (authError) return authError;
 
   try {
+    const sellerId = await resolveSellerId(request);
     const text = await readCsvText(request);
     const { valid, invalid } = parseShipmentCsv(text);
 
-    const seller = await getOrCreateFounderSeller();
-    const persistResult = await persistShipments(seller.id, valid);
+    const persistResult = await persistShipments(sellerId, valid);
 
     logger.info("CSV import completed", {
-      sellerId: seller.id,
+      sellerId,
       created: persistResult.created,
       updated: persistResult.updated,
       unchanged: persistResult.unchanged,

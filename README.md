@@ -17,9 +17,15 @@ Shipment exception alerts for cross-border e-commerce sellers.
    ```bash
    docker compose up -d postgres
    ```
-3. Run the initial migration and seed the founder seller:
+3. Run the initial migration, the Phase 2 migration, and seed the founder seller:
    ```bash
-   npx prisma migrate dev --name init
+   npx prisma migrate deploy
+   npm run db:seed
+   ```
+
+   For local development with a running Postgres, you can also use:
+   ```bash
+   npx prisma migrate dev
    npm run db:seed
    ```
 4. Install dependencies and run the dev server:
@@ -84,6 +90,10 @@ This starts both the Next.js app and PostgreSQL. Update `.env` values in `docker
 | `WECOM_WEBHOOK_URL` | WeCom group bot webhook |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | Email fallback |
 | `FROM_EMAIL` / `OPERATOR_EMAIL` | Alert sender and fallback recipient |
+
+## Phase 2 roadmap
+
+1. **Multi-seller support** — seller CRUD, per-seller CSV upload, per-seller alert channels, seller-scoped deduplication.
 
 ## Phase 1 roadmap
 

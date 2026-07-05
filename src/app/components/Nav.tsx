@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 interface NavProps {
-  current: "dashboard" | "shipments" | "alerts" | "sync-runs";
+  current: "dashboard" | "shipments" | "alerts" | "sync-runs" | "sellers";
 }
 
 const items: { key: NavProps["current"]; label: string; href: string }[] = [
@@ -9,6 +9,7 @@ const items: { key: NavProps["current"]; label: string; href: string }[] = [
   { key: "shipments", label: "Shipments", href: "/shipments" },
   { key: "alerts", label: "Alerts", href: "/alerts" },
   { key: "sync-runs", label: "Sync runs", href: "/sync-runs" },
+  { key: "sellers", label: "Sellers", href: "/sellers" },
 ];
 
 export function Nav({ current }: NavProps) {

@@ -4,6 +4,7 @@ import { POST as login } from "../auth/route";
 
 vi.mock("@/lib/seller", () => ({
   getOrCreateFounderSeller: vi.fn().mockResolvedValue({ id: "seller-1" }),
+  getSellerById: vi.fn().mockResolvedValue({ id: "seller-2" }),
 }));
 
 vi.mock("@/lib/shipments", () => ({
@@ -64,5 +65,28 @@ describe("/api/import-csv", () => {
     expect(body.created).toBe(2);
     expect(body.invalidRows).toHaveLength(1);
     expect(body.invalidRows[0].row).toBe(3);
+  });
+
+  it("uses the sellerId query parameter when provided", async () => {
+    const cookie = await loginAsFounder();
+    const csv = [
+      "tracking_number,carrier,order_reference",
+      "ABC123456789,4PX,ORDER-1",
+    ].join("\n");
+
+    const req = new Request(
+      "http://localhost/api/import-csv?sellerId=seller-2",
+      {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "text/csv" },
+        body: csv,
+      },
+    );
+
+    const res = await importCsv(req);
+    expect(res.status).toBe(200);
+
+    const { persistShipments } = await import("@/lib/shipments");
+    expect(persistShipments).toHaveBeenCalledWith("seller-2", expect.any(Array));
   });
 });

@@ -9,7 +9,11 @@ interface CsvUploadResult {
   invalidRows: { row: number; reason: string }[];
 }
 
-export function CsvUploadForm() {
+interface CsvUploadFormProps {
+  sellerId?: string | null;
+}
+
+export function CsvUploadForm({ sellerId }: CsvUploadFormProps) {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<CsvUploadResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -25,8 +29,11 @@ export function CsvUploadForm() {
 
     try {
       const text = await file.text();
+      const url = sellerId
+        ? `/api/import-csv?sellerId=${encodeURIComponent(sellerId)}`
+        : "/api/import-csv";
 
-      const res = await fetch("/api/import-csv", {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "text/csv" },
         body: text,

@@ -5,15 +5,23 @@ import { prisma } from "@/lib/db";
 import { CsvUploadForm } from "@/app/components/CsvUploadForm";
 import { LogoutButton } from "@/app/components/LogoutButton";
 import { Nav } from "@/app/components/Nav";
+import { SellerSelector } from "@/app/components/SellerSelector";
 
-export default async function ShipmentsPage() {
+interface ShipmentsPageProps {
+  searchParams: Promise<{ sellerId?: string }>;
+}
+
+export default async function ShipmentsPage({ searchParams }: ShipmentsPageProps) {
   const session = await getFounderSession();
 
   if (!session.isAuthenticated) {
     redirect("/login");
   }
 
+  const { sellerId } = await searchParams;
+
   const shipments = await prisma.shipment.findMany({
+    where: sellerId ? { sellerId } : undefined,
     orderBy: { updatedAt: "desc" },
     take: 100,
   });
@@ -29,11 +37,18 @@ export default async function ShipmentsPage() {
 
       <Nav current="shipments" />
 
+      <section className="mb-6 flex items-center justify-between">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
+          {sellerId ? "Filtered by seller" : "All sellers"}
+        </h2>
+        <SellerSelector value={sellerId ?? null} />
+      </section>
+
       <section className="mb-8 rounded-lg border border-zinc-800 bg-zinc-900/50 p-6">
         <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-zinc-500">
           Import shipments
         </h2>
-        <CsvUploadForm />
+        <CsvUploadForm sellerId={sellerId} />
       </section>
 
       <section className="rounded-lg border border-zinc-800 bg-zinc-900/50">

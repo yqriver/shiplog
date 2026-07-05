@@ -11,6 +11,7 @@ model Seller {
   name            String
   email           String     @unique
   wecomWebhookUrl String?    @map("wecom_webhook_url")
+  alertEmail      String?    @map("alert_email")
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime   @updatedAt @map("updated_at")
   shipments       Shipment[]
@@ -65,7 +66,7 @@ model Alert {
   seller      Seller    @relation(fields: [sellerId], references: [id])
   sellerId    String    @map("seller_id")
 
-  @@unique([dedupeKey])
+  @@unique([sellerId, dedupeKey])
   @@map("alerts")
 }
 
