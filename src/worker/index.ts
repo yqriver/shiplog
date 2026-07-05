@@ -13,12 +13,16 @@ import { logger } from "@/lib/logger";
 import { queryTracking } from "@/lib/carrier/aggregator";
 import { getCarrierAdapter } from "@/lib/carrier/adapters";
 import { DatabaseError } from "@/lib/errors";
+import { detectException, detectStuckShipment } from "@/lib/alerts/detection";
+import { dispatchAlert } from "@/lib/alerts/dispatch";
 
 interface SyncOptions {
   /** Only sync shipments that have not been updated in this many minutes. */
   staleAfterMinutes?: number;
   /** Maximum shipments to process in one run. */
   limit?: number;
+  /** Number of days without updates before flagging a stuck shipment. */
+  stuckThresholdDays?: number;
 }
 
 function minutesAgo(minutes: number): Date {
@@ -28,6 +32,7 @@ function minutesAgo(minutes: number): Date {
 async function runSync(options: SyncOptions = {}): Promise<void> {
   const staleAfterMinutes = options.staleAfterMinutes ?? 30;
   const limit = options.limit ?? 100;
+  const stuckThresholdDays = options.stuckThresholdDays ?? 7;
 
   const run = await prisma.syncRun.create({
     data: {
@@ -99,6 +104,10 @@ async function runSync(options: SyncOptions = {}): Promise<void> {
           }
         });
 
+        await evaluateAlerts(shipment, events, {
+          stuckThresholdDays,
+        });
+
         processed += 1;
       } catch (err) {
         failed += 1;
@@ -119,7 +128,7 @@ async function runSync(options: SyncOptions = {}): Promise<void> {
     await prisma.syncRun.update({
       where: { id: run.id },
       data: {
-        status: failed > 0 ? "completed" : "completed",
+        status: "completed",
         completedAt: new Date(),
         errorSummary,
       },
@@ -147,11 +156,61 @@ async function runSync(options: SyncOptions = {}): Promise<void> {
   }
 }
 
+interface AlertEvaluationOptions {
+  stuckThresholdDays: number;
+}
+
+async function evaluateAlerts(
+  shipment: {
+    id: string;
+    sellerId: string;
+    trackingNumber: string;
+    carrier: string;
+    orderReference: string | null;
+  },
+  events: import("@/lib/carrier/types").CarrierEvent[],
+  options: AlertEvaluationOptions,
+): Promise<void> {
+  const context = {
+    shipmentId: shipment.id,
+    sellerId: shipment.sellerId,
+    trackingNumber: shipment.trackingNumber,
+    carrier: shipment.carrier,
+    orderReference: shipment.orderReference,
+  };
+
+  for (const event of events) {
+    const exception = detectException(
+      shipment.trackingNumber,
+      event.statusCode,
+      event.statusDescription,
+    );
+
+    if (exception) {
+      await dispatchAlert(exception, context);
+    }
+  }
+
+  const latestEvent = events[0];
+  if (latestEvent) {
+    const stuck = detectStuckShipment(
+      shipment.trackingNumber,
+      latestEvent.occurredAt,
+      options.stuckThresholdDays,
+    );
+
+    if (stuck) {
+      await dispatchAlert(stuck, context);
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const staleAfterMinutes = Number(process.env.SYNC_STALE_AFTER_MINUTES ?? "30");
   const limit = Number(process.env.SYNC_LIMIT ?? "100");
+  const stuckThresholdDays = Number(process.env.SYNC_STUCK_THRESHOLD_DAYS ?? "7");
 
-  await runSync({ staleAfterMinutes, limit });
+  await runSync({ staleAfterMinutes, limit, stuckThresholdDays });
   await prisma.$disconnect();
 }
 
